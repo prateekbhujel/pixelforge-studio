@@ -53,11 +53,12 @@ function textBlock(ctx, text, typeface, start, maxWidth, maxHeight) {
     return { lines: [], height: 0 };
 }
 
-export function drawPoster(canvas, design, photo) {
+export function drawPoster(canvas, design, photo, scale = 1) {
     const [w, h] = design.size.split('x').map(Number);
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = w * scale;
+    canvas.height = h * scale;
     const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
     const unit = Math.min(w, h);
     const pad = unit * 0.065;
     const width = w - pad * 2;

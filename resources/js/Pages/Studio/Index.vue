@@ -61,7 +61,7 @@ const form = useForm({
 const testKeywords = ['[succeed]', '[fail]', '[blocked]', '[slow]', '[overloaded]', '[duplicate]'];
 
 const promptText = computed(() => form.prompt.trim());
-const posterPrompt = computed(() => promptText.value || props.generations.find(item => item.status === 'succeeded')?.prompt || '');
+const lastSubmittedPrompt = ref('');
 const unicodeCharCount = computed(() => countUnicodeChars(promptText.value));
 const isPromptOverLimit = computed(() => unicodeCharCount.value > 4000);
 
@@ -146,9 +146,11 @@ async function showLatestGeneration() {
 }
 
 function submitGeneration() {
+    const submittedPrompt = promptText.value;
     form.post('/generations', {
         preserveScroll: true,
         onSuccess: () => {
+            lastSubmittedPrompt.value = submittedPrompt;
             form.reset('prompt', 'reference_images');
             showLatestGeneration();
         },
@@ -212,14 +214,14 @@ function openBuyCredits() {
                                 id="prompt"
                                 v-model="form.prompt"
                                 rows="3"
-                                placeholder="A brutalist concrete observatory overlooking a foggy fjord at dusk, warm interior glow..."
+                                placeholder="Sunrise over Phewa Lake | Pokhara photo walk at 6 AM"
                                 class="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base leading-relaxed text-zinc-100 placeholder-zinc-400 sm:text-sm transition-colors focus:border-amber-400/60 focus:outline-none"
                             />
                             <p v-if="form.errors.prompt" class="text-xs text-rose-400">{{ form.errors.prompt }}</p>
 
                             <!-- Subtle test keyword shortcuts -->
                             <div role="group" aria-label="Test tags" class="flex flex-wrap items-center gap-1 pt-0.5">
-                                <span class="hidden text-[11px] text-zinc-400 min-[375px]:inline">Test tags</span>
+                                <span class="hidden text-[11px] text-zinc-400 min-[420px]:inline">Test tags</span>
                                 <button
                                     v-for="tag in showAllTags ? testKeywords : testKeywords.slice(0, 2)"
                                     :key="tag"
@@ -442,7 +444,7 @@ function openBuyCredits() {
             </section>
 
             <section class="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
-                <PosterStudio ref="posters" :prompt="posterPrompt" :size="form.size" />
+                <PosterStudio ref="posters" :prompt="promptText || lastSubmittedPrompt" :size="form.size" />
                 <div ref="gallery" class="flex scroll-mt-28 flex-wrap items-center justify-between gap-3 md:scroll-mt-20">
                     <div class="flex items-center gap-3">
                         <h2 class="text-sm font-semibold tracking-tight text-zinc-100">Pixelforge generations</h2>

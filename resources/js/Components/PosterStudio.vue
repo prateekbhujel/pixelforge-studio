@@ -65,7 +65,7 @@ async function importPhoto(event) {
                         <span class="rounded bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-300">Free</span>
                     </h2>
                     <p class="text-xs leading-relaxed text-zinc-400">
-                        Type a prompt for a live design. Edit the text, try new artwork or use your own photo.
+                        Type a headline in the prompt. Add a <span class="font-mono text-amber-300">|</span> for event details, or customize the artwork and text here.
                     </p>
                 </div>
                 <button type="button" class="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-xs font-medium hover:border-zinc-500" @click="edit()">

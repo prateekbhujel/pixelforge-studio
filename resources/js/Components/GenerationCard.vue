@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { formatExactNanodollars } from '../lib/pricing';
+import { posterFromPrompt } from '../lib/poster';
+import PosterArtwork from './PosterArtwork.vue';
 import {
     AlertCircle,
     CheckCircle2,
@@ -53,15 +55,7 @@ const statusStyle = computed(() => {
     }
 });
 
-const frameAspect = computed(() => {
-    if (props.generation.size === '1536x1024') {
-        return 'aspect-[3/2]';
-    }
-    if (props.generation.size === '1024x1536') {
-        return 'aspect-[2/3]';
-    }
-    return 'aspect-square';
-});
+const poster = computed(() => posterFromPrompt(props.generation.prompt, props.generation.size));
 
 function formatTimestamp(iso) {
     if (!iso) {
@@ -104,49 +98,18 @@ function retryGeneration() {
     <article class="group flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/50 transition-colors hover:border-zinc-700/80">
         <!-- Media / Status Frame -->
         <div class="relative w-full bg-zinc-950">
-            <!-- Succeeded with active image -->
             <button
-                v-if="generation.status === 'succeeded' && !isExpiredOrBroken"
+                v-if="generation.status === 'succeeded'"
                 type="button"
-                aria-label="View image and receipt"
-                :class="['relative block w-full cursor-zoom-in overflow-hidden focus-visible:outline-offset-[-3px]', frameAspect]"
-                @click="emit('inspect', generation)"
+                class="block w-full cursor-zoom-in px-2 pt-12 pb-2 focus-visible:outline-offset-[-3px]"
+                :aria-label="'Edit poster for ' + poster.title"
+                @click="emit('design')"
             >
-                <img
-                    :src="generation.image_url"
-                    :alt="generation.prompt"
-                    loading="lazy"
-                    class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.01]"
-                    @error="imageLoadFailed = true"
-                />
-                <span class="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950/90 px-2.5 py-2 text-xs font-medium text-zinc-100">
-                    <Expand class="size-3.5" />
-                    View receipt
+                <span class="absolute top-2.5 right-3 inline-flex items-center gap-1.5 text-xs font-medium text-amber-300 group-hover:underline">
+                    <Pencil class="size-3.5" /> Edit poster
                 </span>
+                <PosterArtwork thumbnail :design="poster" class="max-h-80" />
             </button>
-
-            <!-- Succeeded with expired signed URL fallback -->
-            <div
-                v-else-if="generation.status === 'succeeded' && isExpiredOrBroken"
-                class="flex min-h-60 flex-col items-center justify-center gap-2.5 px-4 pt-12 pb-5 text-center"
-            >
-                <span class="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400">
-                    <ImageOff class="h-4 w-4" />
-                </span>
-                <div class="space-y-1">
-                    <p class="text-xs font-medium text-zinc-300">{{ generation.is_image_expired ? 'Image link expired' : 'Image unavailable' }}</p>
-                    <p class="max-w-[220px] text-[11px] leading-relaxed text-zinc-400">
-                        Your receipt and token usage are still available.
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    class="mt-1 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-                    @click="emit('inspect', generation)"
-                >
-                    View receipt
-                </button>
-            </div>
 
             <!-- Failed state -->
             <div
@@ -214,18 +177,32 @@ function retryGeneration() {
         <!-- Card Body -->
         <div class="flex flex-1 flex-col justify-between gap-3 p-4">
             <div class="space-y-2">
-                <p class="line-clamp-2 wrap-anywhere text-xs leading-relaxed text-zinc-200" :title="generation.prompt">
-                    {{ generation.prompt }}
-                </p>
-
                 <button
                     v-if="generation.status === 'succeeded'"
                     type="button"
-                    class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-zinc-700 px-3 text-xs font-medium text-amber-300 hover:bg-zinc-800"
-                    @click="emit('design')"
+                    class="flex w-full items-center gap-2.5 rounded-lg border border-zinc-800 bg-zinc-950/60 p-2 text-left text-xs hover:border-zinc-600"
+                    aria-label="View image and receipt"
+                    @click="emit('inspect', generation)"
                 >
-                    <Pencil class="size-3.5" /> Make a poster from this prompt
+                    <img
+                        v-if="!isExpiredOrBroken"
+                        :src="generation.image_url"
+                        :alt="generation.prompt"
+                        loading="lazy"
+                        class="h-11 w-14 shrink-0 rounded object-contain"
+                        @error="imageLoadFailed = true"
+                    />
+                    <ImageOff v-else class="mx-2 size-5 shrink-0 text-zinc-500" />
+                    <span class="grid min-w-0 flex-1 gap-0.5">
+                        <span class="font-medium text-zinc-200">Pixelforge original</span>
+                        <span v-if="isExpiredOrBroken" class="text-zinc-400">{{ generation.is_image_expired ? 'Image link expired' : 'Image unavailable' }}</span>
+                        <span class="text-amber-300">View receipt</span>
+                    </span>
+                    <Expand class="mr-1 size-4 shrink-0 text-zinc-400" />
                 </button>
+                <p class="line-clamp-2 wrap-anywhere text-xs leading-relaxed text-zinc-200" :title="generation.prompt">
+                    {{ generation.prompt }}
+                </p>
 
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
                     <span class="rounded border border-zinc-800 bg-zinc-950/70 px-1.5 py-0.5 font-mono">{{ generation.size }}</span>
