@@ -15,6 +15,7 @@ import {
 } from '@lucide/vue';
 import StudioLayout from '../../Layouts/StudioLayout.vue';
 import GenerationCard from '../../Components/GenerationCard.vue';
+import PosterStudio from '../../Components/PosterStudio.vue';
 import StudioDialog from '../../Components/StudioDialog.vue';
 import { countUnicodeChars, estimateCost, formatExactNanodollars } from '../../lib/pricing';
 
@@ -44,6 +45,7 @@ const props = defineProps({
 const layoutRef = ref(null);
 const filterStatus = ref('all');
 const gallery = ref(null);
+const posters = ref(null);
 const showBreakdown = ref(false);
 const showAllTags = ref(false);
 const inspectedGeneration = ref(null);
@@ -59,6 +61,7 @@ const form = useForm({
 const testKeywords = ['[succeed]', '[fail]', '[blocked]', '[slow]', '[overloaded]', '[duplicate]'];
 
 const promptText = computed(() => form.prompt.trim());
+const posterPrompt = computed(() => promptText.value || props.generations.find(item => item.status === 'succeeded')?.prompt || '');
 const unicodeCharCount = computed(() => countUnicodeChars(promptText.value));
 const isPromptOverLimit = computed(() => unicodeCharCount.value > 4000);
 
@@ -176,7 +179,10 @@ function openBuyCredits() {
                     <div class="flex items-center justify-between">
                         <div>
                             <h1 class="text-sm font-semibold tracking-tight text-zinc-100">Create image</h1>
-                            <p class="text-xs text-zinc-400">Prices include a {{ pricing?.markup_percent ?? 25 }}% studio fee.</p>
+                            <p class="mt-1 text-xs leading-relaxed text-zinc-400">
+                                Pixelforge simulates generation with abstract images. For a finished design, try the
+                                <button type="button" class="font-medium text-amber-300 hover:underline" @click="posters.edit()">free poster designer</button>.
+                            </p>
                         </div>
                     </div>
 
@@ -383,7 +389,7 @@ function openBuyCredits() {
                             >
                                 <Loader2 v-if="form.processing" class="h-3.5 w-3.5 animate-spin" />
                                 <Sparkles v-else class="h-3.5 w-3.5" />
-                                <span>{{ form.processing ? 'Submitting...' : 'Generate image' }}</span>
+                                <span>{{ form.processing ? 'Submitting...' : 'Generate demo image' }}</span>
                             </button>
 
                             <button
@@ -428,18 +434,18 @@ function openBuyCredits() {
                             </dl>
 
                             <p class="mt-2.5 border-t border-zinc-800/70 pt-2 text-[11px] leading-relaxed text-zinc-400">
-                                Unused credits are returned automatically. Failed generations get a full refund.
+                                Includes a {{ pricing?.markup_percent ?? 25 }}% studio fee. Unused credits are returned automatically. Failed generations get a full refund.
                             </p>
                         </div>
                     </form>
                 </div>
             </section>
 
-            <!-- Right History Canvas -->
-            <section ref="gallery" class="scroll-mt-28 space-y-4 md:scroll-mt-20 lg:col-span-7 xl:col-span-8">
-                <div class="flex flex-wrap items-center justify-between gap-3">
+            <section class="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
+                <PosterStudio ref="posters" :prompt="posterPrompt" :size="form.size" />
+                <div ref="gallery" class="flex scroll-mt-28 flex-wrap items-center justify-between gap-3 md:scroll-mt-20">
                     <div class="flex items-center gap-3">
-                        <h2 class="text-sm font-semibold tracking-tight text-zinc-100">Generations</h2>
+                        <h2 class="text-sm font-semibold tracking-tight text-zinc-100">Pixelforge generations</h2>
                         <span class="rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
                             {{ generations.length }}
                         </span>
@@ -497,6 +503,7 @@ function openBuyCredits() {
                         :key="generation.id"
                         :generation="generation"
                         @inspect="inspectGeneration"
+                        @design="posters.edit(generation)"
                         @retried="showLatestGeneration"
                     />
                 </div>
@@ -507,7 +514,7 @@ function openBuyCredits() {
         <StudioDialog
             v-if="inspectedGeneration"
             wide
-            title="Generation receipt"
+            title="Pixelforge image and receipt"
             @close="inspectedGeneration = null"
         >
             <template #subtitle>

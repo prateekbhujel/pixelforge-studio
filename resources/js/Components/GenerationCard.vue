@@ -9,6 +9,7 @@ import {
     Expand,
     ImageOff,
     Loader2,
+    Pencil,
     RotateCcw,
 } from '@lucide/vue';
 
@@ -19,7 +20,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['inspect', 'retried']);
+const emit = defineEmits(['inspect', 'retried', 'design']);
 
 const imageLoadFailed = ref(false);
 const retrying = ref(false);
@@ -216,6 +217,15 @@ function retryGeneration() {
                 <p class="line-clamp-2 wrap-anywhere text-xs leading-relaxed text-zinc-200" :title="generation.prompt">
                     {{ generation.prompt }}
                 </p>
+
+                <button
+                    v-if="generation.status === 'succeeded'"
+                    type="button"
+                    class="inline-flex min-h-9 items-center gap-2 rounded-lg border border-zinc-700 px-3 text-xs font-medium text-amber-300 hover:bg-zinc-800"
+                    @click="emit('design')"
+                >
+                    <Pencil class="size-3.5" /> Make a poster from this prompt
+                </button>
 
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-zinc-400">
                     <span class="rounded border border-zinc-800 bg-zinc-950/70 px-1.5 py-0.5 font-mono">{{ generation.size }}</span>
