@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Head, useForm, usePoll } from '@inertiajs/vue3';
 import {
     AlertTriangle,
@@ -12,11 +12,11 @@ import {
     Plus,
     Sparkles,
     Trash2,
-    X,
 } from '@lucide/vue';
 import StudioLayout from '../../Layouts/StudioLayout.vue';
 import GenerationCard from '../../Components/GenerationCard.vue';
-import { countUnicodeChars, estimateCost } from '../../lib/pricing';
+import StudioDialog from '../../Components/StudioDialog.vue';
+import { countUnicodeChars, estimateCost, formatExactNanodollars } from '../../lib/pricing';
 
 const props = defineProps({
     balance: {
@@ -43,7 +43,8 @@ const props = defineProps({
 
 const layoutRef = ref(null);
 const filterStatus = ref('all');
-const showBreakdown = ref(true);
+const gallery = ref(null);
+const showBreakdown = ref(false);
 const inspectedGeneration = ref(null);
 const inspectedImageFailed = ref(false);
 
@@ -56,7 +57,8 @@ const form = useForm({
 
 const testKeywords = ['[succeed]', '[fail]', '[blocked]', '[slow]', '[overloaded]', '[duplicate]'];
 
-const unicodeCharCount = computed(() => countUnicodeChars(form.prompt));
+const promptText = computed(() => form.prompt.trim());
+const unicodeCharCount = computed(() => countUnicodeChars(promptText.value));
 const isPromptOverLimit = computed(() => unicodeCharCount.value > 4000);
 
 const activeReferenceCount = computed(
@@ -64,7 +66,7 @@ const activeReferenceCount = computed(
 );
 
 const estimate = computed(() =>
-    estimateCost(form.prompt, form.size, form.quality, activeReferenceCount.value, props.pricing),
+    estimateCost(promptText.value, form.size, form.quality, activeReferenceCount.value, props.pricing),
 );
 
 const balanceNano = computed(() => BigInt(props.balance?.nanodollars ?? 0));
@@ -79,7 +81,7 @@ const canAfford = computed(() => {
 const canSubmit = computed(() => {
     return (
         !form.processing &&
-        form.prompt.trim().length > 0 &&
+        unicodeCharCount.value > 0 &&
         !isPromptOverLimit.value &&
         props.pricing !== null &&
         canAfford.value
@@ -133,11 +135,18 @@ function appendKeyword(keyword) {
     form.prompt = trimmed ? `${trimmed} ${keyword}` : `${keyword} `;
 }
 
+async function showLatestGeneration() {
+    filterStatus.value = 'all';
+    await nextTick();
+    gallery.value?.scrollIntoView({ block: 'start' });
+}
+
 function submitGeneration() {
     form.post('/generations', {
         preserveScroll: true,
         onSuccess: () => {
             form.reset('prompt', 'reference_images');
+            showLatestGeneration();
         },
     });
 }
@@ -153,21 +162,20 @@ function openBuyCredits() {
 </script>
 
 <template>
-    <Head title="Studio" />
-
     <StudioLayout
         ref="layoutRef"
         :balance-override="balance"
         :top-up-amounts="options.topUpAmounts"
     >
+        <Head title="Studio" />
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <!-- Left Composer Rail -->
             <section class="lg:col-span-5 xl:col-span-4">
-                <div class="sticky top-20 space-y-4 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-5">
+                <div class="space-y-3 rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 sm:p-5 lg:sticky lg:top-20">
                     <div class="flex items-center justify-between">
                         <div>
                             <h1 class="text-sm font-semibold tracking-tight text-zinc-100">Create image</h1>
-                            <p class="text-xs text-zinc-400">Token-metered Pixelforge generation (+{{ pricing?.markup_percent ?? 25 }}% studio fee)</p>
+                            <p class="text-xs text-zinc-400">Prices include a {{ pricing?.markup_percent ?? 25 }}% studio fee.</p>
                         </div>
                     </div>
 
@@ -179,7 +187,7 @@ function openBuyCredits() {
                         <span>Could not load live Pixelforge pricing: {{ pricingError }}</span>
                     </div>
 
-                    <form class="space-y-4" @submit.prevent="submitGeneration">
+                    <form class="space-y-3" @submit.prevent="submitGeneration">
                         <!-- Prompt -->
                         <div class="space-y-1.5">
                             <div class="flex items-center justify-between">
@@ -187,7 +195,7 @@ function openBuyCredits() {
                                 <span
                                     :class="[
                                         'font-mono text-[11px] tabular-nums',
-                                        isPromptOverLimit ? 'text-rose-400' : 'text-zinc-500',
+                                        isPromptOverLimit ? 'text-rose-400' : 'text-zinc-400',
                                     ]"
                                 >
                                     {{ unicodeCharCount.toLocaleString() }} / 4,000
@@ -196,20 +204,20 @@ function openBuyCredits() {
                             <textarea
                                 id="prompt"
                                 v-model="form.prompt"
-                                rows="4"
+                                rows="3"
                                 placeholder="A brutalist concrete observatory overlooking a foggy fjord at dusk, warm interior glow..."
-                                class="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm leading-relaxed text-zinc-100 placeholder-zinc-600 transition-colors focus:border-amber-400/60 focus:outline-none"
+                                class="w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-base leading-relaxed text-zinc-100 placeholder-zinc-400 sm:text-sm transition-colors focus:border-amber-400/60 focus:outline-none"
                             />
                             <p v-if="form.errors.prompt" class="text-xs text-rose-400">{{ form.errors.prompt }}</p>
 
                             <!-- Subtle test keyword shortcuts -->
                             <div class="flex flex-wrap items-center gap-1 pt-0.5">
-                                <span class="text-[10px] text-zinc-500">Test tags:</span>
+                                <span class="text-[11px] text-zinc-400">Test tags</span>
                                 <button
                                     v-for="tag in testKeywords"
                                     :key="tag"
                                     type="button"
-                                    class="rounded border border-zinc-800/80 bg-zinc-950 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
+                                    class="rounded border border-zinc-800/80 bg-zinc-950 px-1.5 py-1.5 font-mono text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
                                     @click="appendKeyword(tag)"
                                 >
                                     {{ tag }}
@@ -224,9 +232,10 @@ function openBuyCredits() {
                                 <button
                                     v-for="size in options.sizes"
                                     :key="size.value"
+                                    :aria-pressed="form.size === size.value"
                                     type="button"
                                     :class="[
-                                        'flex flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 text-center transition-colors',
+                                        'flex flex-col items-center gap-1.5 rounded-lg border px-1 py-2 text-center transition-colors',
                                         form.size === size.value
                                             ? 'border-amber-400/60 bg-amber-400/10 text-amber-200'
                                             : 'border-zinc-800 bg-zinc-950/70 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200',
@@ -241,7 +250,7 @@ function openBuyCredits() {
                                         ]"
                                     />
                                     <span class="font-mono text-[11px] font-medium">{{ size.value }}</span>
-                                    <span class="text-[10px] opacity-70">{{ size.aspect }}</span>
+                                    <span class="text-[11px]">{{ size.aspect }}</span>
                                 </button>
                             </div>
                             <p v-if="form.errors.size" class="text-xs text-rose-400">{{ form.errors.size }}</p>
@@ -254,6 +263,7 @@ function openBuyCredits() {
                                 <button
                                     v-for="quality in options.qualities"
                                     :key="quality.value"
+                                    :aria-pressed="form.quality === quality.value"
                                     type="button"
                                     :class="[
                                         'rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
@@ -274,7 +284,7 @@ function openBuyCredits() {
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-1.5">
                                     <label class="text-xs font-medium text-zinc-300">Reference images</label>
-                                    <span class="text-[11px] text-zinc-500">({{ form.reference_images.length }}/4)</span>
+                                    <span class="text-[11px] text-zinc-400">({{ form.reference_images.length }}/4)</span>
                                 </div>
                                 <button
                                     v-if="form.reference_images.length < 4"
@@ -297,8 +307,9 @@ function openBuyCredits() {
                                         <input
                                             v-model="form.reference_images[index]"
                                             type="url"
+                                            :aria-label="`Reference image URL ${index + 1}`"
                                             placeholder="https://example.com/reference.png"
-                                            class="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 focus:border-amber-400/60 focus:outline-none"
+                                            class="min-w-0 flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-base text-zinc-200 placeholder-zinc-400 sm:text-xs focus:border-amber-400/60 focus:outline-none"
                                         />
                                         <button
                                             type="button"
@@ -314,32 +325,59 @@ function openBuyCredits() {
                                     </p>
                                 </div>
                             </div>
-                            <p v-else class="text-[11px] text-zinc-500">
-                                Optional public http(s) URLs. Each reference image adds {{ pricing?.tokens?.per_reference_image ?? 765 }} input image tokens.
+                            <p v-else class="text-[11px] text-zinc-400">
+                                Each public image URL adds {{ pricing?.tokens?.per_reference_image ?? 765 }} input tokens.
                             </p>
                             <p v-if="form.errors.reference_images" class="text-xs text-rose-400">{{ form.errors.reference_images }}</p>
                         </div>
 
                         <!-- Live Cost Breakdown Card -->
                         <div v-if="estimate" class="rounded-lg border border-zinc-800 bg-zinc-950/90 p-3.5">
-                            <div class="flex items-start justify-between gap-2">
+                            <div class="flex flex-wrap items-start justify-between gap-2" aria-live="polite" aria-atomic="true">
                                 <div>
-                                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Estimated cost</p>
-                                    <p class="mt-0.5 font-mono text-xl font-semibold tabular-nums text-zinc-100">
+                                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Estimated cost</p>
+                                    <p class="mt-0.5 font-mono text-base font-semibold tabular-nums text-zinc-100 sm:text-lg">
                                         {{ estimate.expectedBilledDisplay }}
                                     </p>
                                 </div>
                                 <div class="text-right">
-                                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Max hold</p>
-                                    <p class="mt-0.5 font-mono text-sm font-medium tabular-nums text-amber-300">
+                                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Max hold</p>
+                                    <p class="mt-0.5 font-mono text-base font-medium tabular-nums text-amber-300 sm:text-lg">
                                         {{ estimate.maxBilledDisplay }}
                                     </p>
                                 </div>
                             </div>
 
+                            <!-- Insufficient balance banner -->
+                            <div
+                                v-if="!canAfford || form.errors.balance"
+                                class="mt-3 flex items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-xs text-amber-200"
+                            >
+                                <span>{{ form.errors.balance || `Balance (${balance.display}) is below the ${estimate?.maxBilledDisplay} max hold.` }}</span>
+                                <button
+                                    type="button"
+                                    class="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-amber-300"
+                                    @click="openBuyCredits"
+                                >
+                                    <Plus class="h-3 w-3" />
+                                    Buy
+                                </button>
+                            </div>
+
+                            <button
+                                type="submit"
+                                :disabled="!canSubmit"
+                                class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 px-4 py-3 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-400"
+                            >
+                                <Loader2 v-if="form.processing" class="h-3.5 w-3.5 animate-spin" />
+                                <Sparkles v-else class="h-3.5 w-3.5" />
+                                <span>{{ form.processing ? 'Submitting...' : 'Generate image' }}</span>
+                            </button>
+
                             <button
                                 type="button"
                                 class="mt-2.5 flex w-full items-center justify-between border-t border-zinc-800/80 pt-2 text-[11px] text-zinc-400 transition-colors hover:text-zinc-200"
+                                :aria-expanded="showBreakdown"
                                 @click="showBreakdown = !showBreakdown"
                             >
                                 <span class="inline-flex items-center gap-1">
@@ -367,52 +405,26 @@ function openBuyCredits() {
                                     <dt>Reasoning ({{ estimate.minReasoningTokens.toLocaleString() }}–{{ estimate.maxReasoningTokens.toLocaleString() }} tok @ ${{ pricing.rates.reasoning_tokens }}/1M)</dt>
                                     <dd class="font-mono tabular-nums text-zinc-300">variable</dd>
                                 </div>
-                                <div class="flex items-center justify-between border-t border-zinc-800/70 pt-1.5 text-zinc-400">
+                                <div class="flex flex-wrap items-center justify-between gap-x-2 border-t border-zinc-800/70 pt-1.5 text-zinc-400">
                                     <dt>Provider base (est / max)</dt>
                                     <dd class="font-mono tabular-nums text-zinc-300">{{ estimate.expectedProviderDisplay }} / {{ estimate.maxProviderDisplay }}</dd>
                                 </div>
-                                <div class="flex items-center justify-between text-zinc-400">
+                                <div class="flex flex-wrap items-center justify-between gap-x-2 text-zinc-400">
                                     <dt>Studio markup (+{{ estimate.markupPercent }}%)</dt>
                                     <dd class="font-mono tabular-nums text-zinc-300">included above</dd>
                                 </div>
                             </dl>
 
-                            <p class="mt-2.5 border-t border-zinc-800/70 pt-2 text-[11px] leading-relaxed text-zinc-500">
-                                Max cost is held on submit. Unused balance settles back immediately when complete; failed generations cost $0.
+                            <p class="mt-2.5 border-t border-zinc-800/70 pt-2 text-[11px] leading-relaxed text-zinc-400">
+                                Unused credits are returned automatically. Failed generations get a full refund.
                             </p>
                         </div>
-
-                        <!-- Insufficient balance banner -->
-                        <div
-                            v-if="!canAfford || form.errors.balance"
-                            class="flex items-center justify-between gap-3 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-xs text-amber-200"
-                        >
-                            <span>{{ form.errors.balance || `Balance (${balance.display}) is below the ${estimate?.maxBilledDisplay} max hold.` }}</span>
-                            <button
-                                type="button"
-                                class="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber-400 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-amber-300"
-                                @click="openBuyCredits"
-                            >
-                                <Plus class="h-3 w-3" />
-                                Buy
-                            </button>
-                        </div>
-
-                        <button
-                            type="submit"
-                            :disabled="!canSubmit"
-                            class="flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-100 px-4 py-2.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
-                        >
-                            <Loader2 v-if="form.processing" class="h-3.5 w-3.5 animate-spin" />
-                            <Sparkles v-else class="h-3.5 w-3.5" />
-                            <span>{{ form.processing ? 'Submitting...' : 'Generate image' }}</span>
-                        </button>
                     </form>
                 </div>
             </section>
 
             <!-- Right History Canvas -->
-            <section class="space-y-4 lg:col-span-7 xl:col-span-8">
+            <section ref="gallery" class="scroll-mt-28 space-y-4 md:scroll-mt-20 lg:col-span-7 xl:col-span-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
                         <h2 class="text-sm font-semibold tracking-tight text-zinc-100">Generations</h2>
@@ -437,9 +449,10 @@ function openBuyCredits() {
                                 { id: 'failed', label: 'Failed' },
                             ]"
                             :key="tab.id"
+                            :aria-pressed="filterStatus === tab.id"
                             type="button"
                             :class="[
-                                'rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                                'rounded-md px-2.5 py-2 text-xs font-medium transition-colors',
                                 filterStatus === tab.id
                                     ? 'bg-zinc-800 text-zinc-100'
                                     : 'text-zinc-400 hover:text-zinc-200',
@@ -455,14 +468,14 @@ function openBuyCredits() {
                     v-if="filteredGenerations.length === 0"
                     class="flex min-h-[380px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800/90 bg-zinc-900/20 p-10 text-center"
                 >
-                    <span class="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-500">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400">
                         <Sparkles class="h-5 w-5" />
                     </span>
                     <p class="mt-3 text-sm font-medium text-zinc-300">
                         {{ filterStatus === 'all' ? 'No generations yet' : `No ${filterStatus} generations` }}
                     </p>
-                    <p class="mt-1 max-w-xs text-xs text-zinc-500">
-                        Write a prompt on the left to estimate exact token costs and queue an image on Pixelforge.
+                    <p class="mt-1 max-w-xs text-xs text-zinc-400">
+                        {{ filterStatus === 'all' ? 'Enter a prompt to preview the cost, then generate your first image.' : 'Choose All to see your full history.' }}
                     </p>
                 </div>
 
@@ -472,107 +485,94 @@ function openBuyCredits() {
                         :key="generation.id"
                         :generation="generation"
                         @inspect="inspectGeneration"
+                        @retried="showLatestGeneration"
                     />
                 </div>
             </section>
         </div>
 
         <!-- Lightbox / Usage Details Modal -->
-        <Teleport to="body">
-            <div
-                v-if="inspectedGeneration"
-                class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-                @click.self="inspectedGeneration = null"
-            >
-                <div class="grid max-h-[90vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl md:grid-cols-12">
-                    <div class="flex items-center justify-center bg-zinc-950 p-4 md:col-span-7">
-                        <img
-                            v-if="inspectedGeneration.image_url && !inspectedGeneration.is_image_expired && !inspectedImageFailed"
-                            :src="inspectedGeneration.image_url"
-                            :alt="inspectedGeneration.prompt"
-                            class="max-h-[75vh] w-auto rounded-lg object-contain"
-                            @error="inspectedImageFailed = true"
-                        />
-                        <div v-else class="flex flex-col items-center gap-2 py-16 text-center">
-                            <ImageOff class="h-7 w-7 text-zinc-600" />
-                            <p class="text-xs text-zinc-400">Signed image URL has expired.</p>
-                        </div>
+        <StudioDialog
+            v-if="inspectedGeneration"
+            wide
+            title="Generation receipt"
+            @close="inspectedGeneration = null"
+        >
+            <template #subtitle>
+                <p v-if="inspectedGeneration.provider_id" class="mt-1 font-mono text-[11px] wrap-anywhere text-zinc-400">
+                    {{ inspectedGeneration.provider_id }}
+                </p>
+            </template>
+            <div class="grid grid-cols-1 md:grid-cols-12">
+                <div class="flex items-center justify-center bg-zinc-950 p-4 md:col-span-7">
+                    <img
+                        v-if="inspectedGeneration.image_url && !inspectedGeneration.is_image_expired && !inspectedImageFailed"
+                        :src="inspectedGeneration.image_url"
+                        :alt="inspectedGeneration.prompt"
+                        class="max-h-[38dvh] w-auto rounded-lg object-contain md:max-h-[70dvh]"
+                        @error="inspectedImageFailed = true"
+                    />
+                    <div v-else class="flex flex-col items-center gap-2 py-16 text-center">
+                        <ImageOff class="h-7 w-7 text-zinc-400" />
+                        <p class="text-xs text-zinc-400">{{ inspectedGeneration.is_image_expired ? 'Image link expired.' : 'Image unavailable.' }}</p>
                     </div>
+                </div>
 
-                    <div class="flex flex-col justify-between gap-4 overflow-y-auto border-t border-zinc-800 p-5 md:col-span-5 md:border-t-0 md:border-l">
-                        <div class="space-y-4">
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <h3 class="text-sm font-semibold text-zinc-100">Generation receipt</h3>
-                                    <p v-if="inspectedGeneration.provider_id" class="mt-0.5 font-mono text-[11px] text-zinc-500">
-                                        {{ inspectedGeneration.provider_id }}
-                                    </p>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-                                    @click="inspectedGeneration = null"
-                                >
-                                    <X class="h-4 w-4" />
-                                </button>
-                            </div>
+                <div class="min-w-0 space-y-4 border-t border-zinc-800 p-4 sm:p-5 md:col-span-5 md:border-t-0 md:border-l">
+                    <p class="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 text-xs leading-relaxed wrap-anywhere text-zinc-200">
+                        {{ inspectedGeneration.prompt }}
+                    </p>
 
-                            <p class="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 text-xs leading-relaxed text-zinc-200">
-                                {{ inspectedGeneration.prompt }}
-                            </p>
-
-                            <dl class="space-y-2 text-xs">
-                                <div class="flex justify-between">
-                                    <dt class="text-zinc-500">Dimensions / Quality</dt>
-                                    <dd class="font-mono text-zinc-200">{{ inspectedGeneration.size }} · {{ inspectedGeneration.quality }}</dd>
-                                </div>
-                                <div class="flex justify-between">
-                                    <dt class="text-zinc-500">Estimated user cost</dt>
-                                    <dd class="font-mono tabular-nums text-zinc-300">{{ inspectedGeneration.estimated_billed_display }}</dd>
-                                </div>
-                                <div class="flex justify-between">
-                                    <dt class="text-zinc-500">Held maximum</dt>
-                                    <dd class="font-mono tabular-nums text-zinc-300">{{ inspectedGeneration.held_cost_display }}</dd>
-                                </div>
-                                <div class="flex justify-between border-t border-zinc-800 pt-2">
-                                    <dt class="text-zinc-400">Provider cost (exact)</dt>
-                                    <dd class="font-mono tabular-nums text-zinc-300">{{ inspectedGeneration.provider_cost_exact }}</dd>
-                                </div>
-                                <div class="flex justify-between">
-                                    <dt class="font-medium text-zinc-200">Billed to user (exact)</dt>
-                                    <dd class="font-mono font-semibold tabular-nums text-amber-300">{{ inspectedGeneration.billed_cost_exact }}</dd>
-                                </div>
-                            </dl>
-
-                            <div v-if="inspectedGeneration.usage" class="space-y-1.5 border-t border-zinc-800 pt-3">
-                                <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Settled token usage</p>
-                                <dl class="space-y-1 text-xs">
-                                    <div class="flex justify-between text-zinc-400">
-                                        <dt>Input text</dt>
-                                        <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.input_text_tokens.toLocaleString() }}</dd>
-                                    </div>
-                                    <div class="flex justify-between text-zinc-400">
-                                        <dt>Input images</dt>
-                                        <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.input_image_tokens.toLocaleString() }}</dd>
-                                    </div>
-                                    <div class="flex justify-between text-zinc-400">
-                                        <dt>Output</dt>
-                                        <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.output_tokens.toLocaleString() }}</dd>
-                                    </div>
-                                    <div class="flex justify-between text-zinc-400">
-                                        <dt>Reasoning</dt>
-                                        <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.reasoning_tokens.toLocaleString() }}</dd>
-                                    </div>
-                                    <div class="flex justify-between border-t border-zinc-800/70 pt-1 font-medium text-zinc-200">
-                                        <dt>Total tokens</dt>
-                                        <dd class="font-mono tabular-nums">{{ inspectedGeneration.usage.total_tokens.toLocaleString() }}</dd>
-                                    </div>
-                                </dl>
-                            </div>
+                    <dl class="space-y-2 text-xs">
+                        <div class="flex flex-wrap justify-between gap-x-2 gap-y-1">
+                            <dt class="text-zinc-400">Size and quality</dt>
+                            <dd class="font-mono text-zinc-200">{{ inspectedGeneration.size }} · {{ inspectedGeneration.quality }}</dd>
                         </div>
+                        <div class="flex flex-wrap justify-between gap-x-2 gap-y-1">
+                            <dt class="text-zinc-400">Estimated user cost</dt>
+                            <dd class="font-mono tabular-nums text-zinc-300">{{ formatExactNanodollars(inspectedGeneration.estimated_billed_nanodollars) }}</dd>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-x-2 gap-y-1">
+                            <dt class="text-zinc-400">Held maximum</dt>
+                            <dd class="font-mono tabular-nums text-zinc-300">{{ formatExactNanodollars(inspectedGeneration.held_cost_nanodollars) }}</dd>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t border-zinc-800 pt-2">
+                            <dt class="text-zinc-400">Provider cost (exact)</dt>
+                            <dd class="font-mono tabular-nums text-zinc-300">{{ inspectedGeneration.provider_cost_exact }}</dd>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-x-2 gap-y-1">
+                            <dt class="font-medium text-zinc-200">Billed to user (exact)</dt>
+                            <dd class="font-mono font-semibold tabular-nums text-amber-300">{{ inspectedGeneration.billed_cost_exact }}</dd>
+                        </div>
+                    </dl>
+
+                    <div v-if="inspectedGeneration.usage" class="space-y-1.5 border-t border-zinc-800 pt-3">
+                        <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Settled token usage</p>
+                        <dl class="space-y-1 text-xs">
+                            <div class="flex justify-between text-zinc-400">
+                                <dt>Input text</dt>
+                                <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.input_text_tokens.toLocaleString() }}</dd>
+                            </div>
+                            <div class="flex justify-between text-zinc-400">
+                                <dt>Input images</dt>
+                                <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.input_image_tokens.toLocaleString() }}</dd>
+                            </div>
+                            <div class="flex justify-between text-zinc-400">
+                                <dt>Output</dt>
+                                <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.output_tokens.toLocaleString() }}</dd>
+                            </div>
+                            <div class="flex justify-between text-zinc-400">
+                                <dt>Reasoning</dt>
+                                <dd class="font-mono tabular-nums text-zinc-200">{{ inspectedGeneration.usage.reasoning_tokens.toLocaleString() }}</dd>
+                            </div>
+                            <div class="flex justify-between border-t border-zinc-800/70 pt-1 font-medium text-zinc-200">
+                                <dt>Total tokens</dt>
+                                <dd class="font-mono tabular-nums">{{ inspectedGeneration.usage.total_tokens.toLocaleString() }}</dd>
+                            </div>
+                        </dl>
                     </div>
                 </div>
             </div>
-        </Teleport>
+        </StudioDialog>
     </StudioLayout>
 </template>

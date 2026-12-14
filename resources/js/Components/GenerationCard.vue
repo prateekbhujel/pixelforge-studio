@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { formatExactNanodollars } from '../lib/pricing';
 import {
     AlertCircle,
     CheckCircle2,
@@ -18,7 +19,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['inspect']);
+const emit = defineEmits(['inspect', 'retried']);
 
 const imageLoadFailed = ref(false);
 const retrying = ref(false);
@@ -41,7 +42,7 @@ const isExpiredOrBroken = computed(() => {
 const statusStyle = computed(() => {
     switch (props.generation.status) {
         case 'succeeded':
-            return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300';
+            return 'border-emerald-500/25 bg-zinc-950/90 text-emerald-300';
         case 'failed':
             return 'border-rose-500/25 bg-rose-500/10 text-rose-300';
         case 'processing':
@@ -56,7 +57,7 @@ const frameAspect = computed(() => {
         return 'aspect-[3/2]';
     }
     if (props.generation.size === '1024x1536') {
-        return 'aspect-[4/5]';
+        return 'aspect-[2/3]';
     }
     return 'aspect-square';
 });
@@ -89,6 +90,7 @@ function retryGeneration() {
         {},
         {
             preserveScroll: true,
+            onSuccess: () => emit('retried'),
             onFinish: () => {
                 retrying.value = false;
             },
@@ -100,9 +102,15 @@ function retryGeneration() {
 <template>
     <article class="group flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/50 transition-colors hover:border-zinc-700/80">
         <!-- Media / Status Frame -->
-        <div :class="['relative w-full overflow-hidden bg-zinc-950', frameAspect]">
+        <div class="relative w-full bg-zinc-950">
             <!-- Succeeded with active image -->
-            <template v-if="generation.status === 'succeeded' && !isExpiredOrBroken">
+            <button
+                v-if="generation.status === 'succeeded' && !isExpiredOrBroken"
+                type="button"
+                aria-label="View image and receipt"
+                :class="['relative block w-full cursor-zoom-in overflow-hidden focus-visible:outline-offset-[-3px]', frameAspect]"
+                @click="emit('inspect', generation)"
+            >
                 <img
                     :src="generation.image_url"
                     :alt="generation.prompt"
@@ -110,43 +118,39 @@ function retryGeneration() {
                     class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.01]"
                     @error="imageLoadFailed = true"
                 />
-                <button
-                    type="button"
-                    class="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md border border-zinc-700/80 bg-zinc-950/80 px-2 py-1 text-[11px] font-medium text-zinc-200 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-zinc-900"
-                    @click="emit('inspect', generation)"
-                >
-                    <Expand class="h-3 w-3" />
-                    Inspect
-                </button>
-            </template>
+                <span class="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950/90 px-2.5 py-2 text-xs font-medium text-zinc-100">
+                    <Expand class="size-3.5" />
+                    View receipt
+                </span>
+            </button>
 
             <!-- Succeeded with expired signed URL fallback -->
             <div
                 v-else-if="generation.status === 'succeeded' && isExpiredOrBroken"
-                class="flex h-full flex-col items-center justify-center gap-2.5 p-6 text-center"
+                class="flex min-h-60 flex-col items-center justify-center gap-2.5 px-4 pt-12 pb-5 text-center"
             >
-                <span class="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-500">
+                <span class="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400">
                     <ImageOff class="h-4 w-4" />
                 </span>
                 <div class="space-y-1">
-                    <p class="text-xs font-medium text-zinc-300">Image link expired</p>
-                    <p class="max-w-[220px] text-[11px] leading-relaxed text-zinc-500">
-                        Pixelforge signed URLs remain valid for 24 hours after completion. Billing and usage records remain intact.
+                    <p class="text-xs font-medium text-zinc-300">{{ generation.is_image_expired ? 'Image link expired' : 'Image unavailable' }}</p>
+                    <p class="max-w-[220px] text-[11px] leading-relaxed text-zinc-400">
+                        Your receipt and token usage are still available.
                     </p>
                 </div>
                 <button
                     type="button"
-                    class="mt-1 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+                    class="mt-1 rounded-md border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
                     @click="emit('inspect', generation)"
                 >
-                    View usage details
+                    View receipt
                 </button>
             </div>
 
             <!-- Failed state -->
             <div
                 v-else-if="generation.status === 'failed'"
-                class="flex h-full flex-col items-center justify-center gap-3 p-6 text-center"
+                class="flex min-h-60 flex-col items-center justify-center gap-3 px-4 pt-12 pb-5 text-center wrap-anywhere"
             >
                 <span class="flex h-10 w-10 items-center justify-center rounded-full border border-rose-500/25 bg-rose-500/10 text-rose-400">
                     <AlertCircle class="h-4 w-4" />
@@ -169,7 +173,7 @@ function retryGeneration() {
                     v-if="generation.can_retry"
                     type="button"
                     :disabled="retrying"
-                    class="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:border-amber-400/50 hover:bg-zinc-800 disabled:opacity-50"
+                    class="mt-1 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs font-medium text-zinc-100 transition-colors hover:border-amber-400/50 hover:bg-zinc-800 disabled:opacity-50"
                     @click="retryGeneration"
                 >
                     <RotateCcw :class="['h-3.5 w-3.5', retrying ? 'animate-spin' : '']" />
@@ -180,7 +184,7 @@ function retryGeneration() {
             <!-- Active state (pending_submission / queued / processing) -->
             <div
                 v-else
-                class="flex h-full flex-col items-center justify-center gap-3 p-6 text-center"
+                class="flex min-h-60 flex-col items-center justify-center gap-3 px-4 pt-12 pb-5 text-center wrap-anywhere"
             >
                 <span class="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 text-amber-300">
                     <Loader2 class="h-4 w-4 animate-spin" />
@@ -189,8 +193,8 @@ function retryGeneration() {
                     <p class="text-xs font-medium text-zinc-200">
                         {{ generation.status === 'processing' ? 'Rendering image on Pixelforge...' : generation.status === 'queued' ? 'Waiting in Pixelforge queue...' : 'Submitting request...' }}
                     </p>
-                    <p class="text-[11px] text-zinc-500">
-                        Holding <span class="font-mono tabular-nums text-zinc-400">{{ generation.held_cost_display }}</span> max until settled
+                    <p class="text-[11px] text-zinc-400">
+                        Holding <span class="font-mono tabular-nums text-zinc-200">{{ formatExactNanodollars(generation.held_cost_nanodollars) }}</span> until settled
                     </p>
                 </div>
             </div>
@@ -209,7 +213,7 @@ function retryGeneration() {
         <!-- Card Body -->
         <div class="flex flex-1 flex-col justify-between gap-3 p-4">
             <div class="space-y-2">
-                <p class="line-clamp-2 text-xs leading-relaxed text-zinc-200" :title="generation.prompt">
+                <p class="line-clamp-2 wrap-anywhere text-xs leading-relaxed text-zinc-200" :title="generation.prompt">
                     {{ generation.prompt }}
                 </p>
 
@@ -226,9 +230,9 @@ function retryGeneration() {
             </div>
 
             <!-- Cost & Timestamp Footer -->
-            <div class="flex items-end justify-between gap-3 border-t border-zinc-800/70 pt-3">
+            <div class="flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-zinc-800/70 pt-3">
                 <div class="space-y-0.5">
-                    <div class="flex items-center gap-2 text-[11px] text-zinc-500">
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] text-zinc-400">
                         <span>Est. <span class="font-mono tabular-nums text-zinc-400">{{ generation.estimated_billed_display }}</span></span>
                         <span class="text-zinc-700">·</span>
                         <span>Max <span class="font-mono tabular-nums text-zinc-400">{{ generation.held_cost_display }}</span></span>
@@ -240,7 +244,7 @@ function retryGeneration() {
                             :title="`Exact billed: ${generation.billed_cost_exact} | Provider: ${generation.provider_cost_exact}`"
                             :class="[
                                 'font-mono font-medium tabular-nums',
-                                generation.status === 'failed' ? 'text-zinc-500' : 'text-zinc-100',
+                                generation.status === 'failed' ? 'text-zinc-400' : 'text-zinc-100',
                             ]"
                         >
                             {{ generation.billed_cost_display }}
@@ -249,7 +253,7 @@ function retryGeneration() {
                     </div>
                 </div>
 
-                <div class="flex items-center gap-1 text-[11px] text-zinc-500">
+                <div class="flex items-center gap-1 text-[11px] text-zinc-400">
                     <Clock class="h-3 w-3" />
                     <span class="tabular-nums">{{ formatTimestamp(generation.completed_at || generation.created_at) }}</span>
                 </div>

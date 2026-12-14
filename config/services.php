@@ -32,6 +32,7 @@ return [
         'timeout_seconds' => (int) env('PIXELFORGE_TIMEOUT_SECONDS', 15),
         'webhook_replay_window_seconds' => (int) env('PIXELFORGE_WEBHOOK_REPLAY_WINDOW', 300),
         'stale_generation_seconds' => (int) env('PIXELFORGE_STALE_SECONDS', 90),
+        'stale_poll_cron' => env('PIXELFORGE_STALE_POLL_CRON', '* * * * *'),
     ],
 
 ];

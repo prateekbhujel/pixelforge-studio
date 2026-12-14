@@ -17,9 +17,8 @@ function submit() {
 </script>
 
 <template>
-    <Head title="Create account" />
-
     <div class="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-4 py-12">
+        <Head title="Create account" />
         <div class="w-full max-w-sm space-y-6">
             <div class="flex flex-col items-center gap-2 text-center">
                 <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/10 text-amber-300">
@@ -42,7 +41,7 @@ function submit() {
                         required
                         autofocus
                         autocomplete="name"
-                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-amber-400/60 focus:outline-none"
+                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 sm:text-sm focus:border-amber-400/60 focus:outline-none"
                     />
                     <p v-if="form.errors.name" class="text-xs text-rose-400">{{ form.errors.name }}</p>
                 </div>
@@ -55,7 +54,7 @@ function submit() {
                         type="email"
                         required
                         autocomplete="username"
-                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-amber-400/60 focus:outline-none"
+                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 sm:text-sm focus:border-amber-400/60 focus:outline-none"
                     />
                     <p v-if="form.errors.email" class="text-xs text-rose-400">{{ form.errors.email }}</p>
                 </div>
@@ -68,7 +67,7 @@ function submit() {
                         type="password"
                         required
                         autocomplete="new-password"
-                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-amber-400/60 focus:outline-none"
+                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 sm:text-sm focus:border-amber-400/60 focus:outline-none"
                     />
                     <p v-if="form.errors.password" class="text-xs text-rose-400">{{ form.errors.password }}</p>
                 </div>
@@ -81,7 +80,7 @@ function submit() {
                         type="password"
                         required
                         autocomplete="new-password"
-                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-amber-400/60 focus:outline-none"
+                        class="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base text-zinc-100 sm:text-sm focus:border-amber-400/60 focus:outline-none"
                     />
                 </div>
 
@@ -94,7 +93,7 @@ function submit() {
                 </button>
             </form>
 
-            <p class="text-center text-xs text-zinc-500">
+            <p class="text-center text-xs text-zinc-400">
                 Already have an account?
                 <Link href="/login" class="font-medium text-zinc-200 underline underline-offset-4 hover:text-amber-300">
                     Sign in

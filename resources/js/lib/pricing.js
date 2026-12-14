@@ -128,8 +128,8 @@ export function estimateCost(prompt, size, quality, referenceCount, pricing) {
         maxProviderNano,
         maxBilledNano,
         expectedProviderDisplay: formatNanodollars(expectedProviderNano, 4, 6),
-        expectedBilledDisplay: formatNanodollars(expectedBilledNano, 4, 6),
+        expectedBilledDisplay: formatNanodollars(expectedBilledNano, 4, 9),
         maxProviderDisplay: formatNanodollars(maxProviderNano, 4, 6),
-        maxBilledDisplay: formatNanodollars(maxBilledNano, 4, 6),
+        maxBilledDisplay: formatNanodollars(maxBilledNano, 4, 9),
     };
 }

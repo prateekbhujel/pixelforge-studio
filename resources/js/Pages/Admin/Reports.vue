@@ -3,7 +3,7 @@ import { reactive, ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
-    Calendar,
+    ArrowRight,
     CheckCircle2,
     Loader2,
     RefreshCw,
@@ -11,6 +11,10 @@ import {
 import StudioLayout from '../../Layouts/StudioLayout.vue';
 
 const props = defineProps({
+    errors: {
+        type: Object,
+        default: () => ({}),
+    },
     report: {
         type: Object,
         required: true,
@@ -57,87 +61,86 @@ function setPresetDays(days) {
 </script>
 
 <template>
-    <Head title="Admin Report" />
-
     <StudioLayout>
+        <Head title="Admin Report" />
         <div class="space-y-6">
             <!-- Header & Controls -->
             <div class="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-800/80 pb-5">
                 <div>
                     <h1 class="text-lg font-semibold tracking-tight text-zinc-100">Operator Profit & Usage Report</h1>
                     <p class="mt-0.5 text-xs text-zinc-400">
-                        All succeeded generations grouped by UTC <code class="font-mono text-zinc-300">completed_at</code> to match Pixelforge billing.
+                        Successful generations by completion date, {{ report.filters.start_date }} to {{ report.filters.end_date }} UTC.
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-end gap-2">
-                    <div class="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5">
+                <div class="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+                    <div class="flex w-full items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5 sm:w-auto">
                         <button
+                            v-for="days in [1, 7, 30]"
+                            :key="days"
                             type="button"
-                            class="rounded-md px-2.5 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-                            @click="setPresetDays(1)"
+                            :disabled="loading || reconciling"
+                            class="flex-1 rounded-md px-2.5 py-2.5 text-xs whitespace-nowrap text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50 sm:flex-none sm:py-1.5"
+                            @click="setPresetDays(days)"
                         >
-                            Today UTC
-                        </button>
-                        <button
-                            type="button"
-                            class="rounded-md px-2.5 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-                            @click="setPresetDays(7)"
-                        >
-                            7d
-                        </button>
-                        <button
-                            type="button"
-                            class="rounded-md px-2.5 py-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-                            @click="setPresetDays(30)"
-                        >
-                            30d
+                            {{ days === 1 ? 'Today UTC' : `${days} days` }}
                         </button>
                     </div>
 
-                    <form class="flex flex-wrap items-end gap-2" @submit.prevent="applyRange(false)">
-                        <div class="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-2.5 py-1.5 text-xs">
-                            <Calendar class="h-3.5 w-3.5 text-zinc-500" />
-                            <input
-                                v-model="filters.start_date"
-                                type="date"
-                                class="bg-transparent font-mono text-xs text-zinc-200 focus:outline-none"
-                            />
-                            <span class="text-zinc-600">to</span>
-                            <input
-                                v-model="filters.end_date"
-                                type="date"
-                                class="bg-transparent font-mono text-xs text-zinc-200 focus:outline-none"
-                            />
+                    <form
+                        class="flex w-full min-w-0 flex-wrap items-end gap-2 sm:w-auto"
+                        @submit.prevent="applyRange($event.submitter?.value === 'reconcile')"
+                    >
+                        <div class="grid w-full min-w-0 gap-2 min-[380px]:grid-cols-2 sm:w-auto">
+                            <label
+                                v-for="(label, field) in { start_date: 'Start date (UTC)', end_date: 'End date (UTC)' }"
+                                :key="field"
+                                class="grid min-w-0 gap-1 text-xs font-medium text-zinc-300"
+                            >
+                                {{ label }}
+                                <input
+                                    v-model="filters[field]"
+                                    type="date"
+                                    required
+                                    :aria-invalid="Boolean(errors[field])"
+                                    :aria-describedby="errors[field] ? 'range-errors' : undefined"
+                                    class="h-10 w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-base text-zinc-100 focus:border-amber-400 focus:outline-none aria-invalid:border-rose-400 sm:h-9 sm:text-xs"
+                                />
+                            </label>
                         </div>
 
                         <button
                             type="submit"
-                            :disabled="loading"
-                            class="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50"
+                            :disabled="loading || reconciling"
+                            class="h-10 rounded-lg border border-zinc-700 bg-zinc-900 px-3 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50 sm:h-9"
                         >
                             {{ loading ? 'Loading...' : 'Apply' }}
                         </button>
 
                         <button
-                            type="button"
-                            :disabled="reconciling"
-                            class="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-50"
-                            @click="applyRange(true)"
+                            type="submit"
+                            value="reconcile"
+                            :disabled="loading || reconciling"
+                            class="inline-flex min-h-10 grow items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-amber-300 disabled:opacity-50 sm:min-h-9 sm:grow-0"
                         >
                             <Loader2 v-if="reconciling" class="h-3.5 w-3.5 animate-spin" />
                             <RefreshCw v-else class="h-3.5 w-3.5" />
-                            Reconcile with Pixelforge
+                            {{ reconciling ? 'Reconciling…' : 'Reconcile with Pixelforge' }}
                         </button>
                     </form>
+                    <div v-if="errors.start_date || errors.end_date" id="range-errors" role="alert" class="w-full text-xs text-rose-300">
+                        <p v-if="errors.start_date">{{ errors.start_date }}</p>
+                        <p v-if="errors.end_date">{{ errors.end_date }}</p>
+                    </div>
                 </div>
             </div>
 
             <!-- Live Reconciliation Banner -->
             <div
                 v-if="report.reconciliation"
+                role="status"
                 :class="[
-                    'rounded-xl border p-4',
+                    'rounded-xl border p-4 wrap-anywhere',
                     !report.reconciliation.ok
                         ? 'border-rose-500/30 bg-rose-500/10'
                         : report.reconciliation.matched
@@ -173,57 +176,57 @@ function setPresetDays(days) {
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-4 text-right font-mono text-xs tabular-nums">
-                        <div>
-                            <p class="font-sans text-[10px] uppercase tracking-wider text-zinc-500">Local provider</p>
-                            <p class="mt-0.5 text-zinc-200">{{ report.reconciliation.local_provider_cost_exact }}</p>
+                    <dl class="grid w-full gap-2 text-xs tabular-nums sm:w-auto sm:grid-cols-3 sm:gap-4 sm:text-right">
+                        <div class="flex flex-wrap items-baseline justify-between gap-1 sm:block">
+                            <dt class="text-zinc-300">Local provider cost</dt>
+                            <dd class="font-mono text-zinc-100">{{ report.reconciliation.local_provider_cost_exact }}</dd>
                         </div>
-                        <div>
-                            <p class="font-sans text-[10px] uppercase tracking-wider text-zinc-500">Pixelforge usage</p>
-                            <p class="mt-0.5 text-zinc-200">{{ report.reconciliation.remote_provider_cost_exact }}</p>
+                        <div class="flex flex-wrap items-baseline justify-between gap-1 sm:block">
+                            <dt class="text-zinc-300">Pixelforge usage</dt>
+                            <dd class="font-mono text-zinc-100">{{ report.reconciliation.remote_provider_cost_exact }}</dd>
                         </div>
-                        <div>
-                            <p class="font-sans text-[10px] uppercase tracking-wider text-zinc-500">Delta</p>
-                            <p :class="['mt-0.5 font-semibold', report.reconciliation.delta_nanodollars === 0 ? 'text-emerald-300' : 'text-rose-300']">
+                        <div class="flex flex-wrap items-baseline justify-between gap-1 sm:block">
+                            <dt class="text-zinc-300">Delta</dt>
+                            <dd :class="['font-mono font-semibold', report.reconciliation.delta_nanodollars === 0 ? 'text-emerald-300' : 'text-rose-300']">
                                 {{ report.reconciliation.delta_exact }}
-                            </p>
+                            </dd>
                         </div>
-                    </div>
+                    </dl>
                 </div>
             </div>
 
             <!-- KPI Summary -->
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">User spend (billed)</p>
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">User spend (billed)</p>
                     <p class="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-100">
                         {{ report.summary.billed_cost_display }}
                     </p>
-                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">{{ report.summary.billed_cost_exact }}</p>
+                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-400">{{ report.summary.billed_cost_exact }}</p>
                 </div>
 
                 <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Provider cost</p>
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Provider cost</p>
                     <p class="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-100">
                         {{ report.summary.provider_cost_display }}
                     </p>
-                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">{{ report.summary.provider_cost_exact }}</p>
+                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-400">{{ report.summary.provider_cost_exact }}</p>
                 </div>
 
                 <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Net profit</p>
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Net profit</p>
                     <p class="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-emerald-400">
                         {{ report.summary.profit_display }}
                     </p>
-                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">{{ report.summary.profit_exact }}</p>
+                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-400">{{ report.summary.profit_exact }}</p>
                 </div>
 
                 <div class="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4">
-                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-500">Completed generations</p>
+                    <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Completed generations</p>
                     <p class="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-zinc-100">
                         {{ report.summary.generations.toLocaleString() }}
                     </p>
-                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-500">
+                    <p class="mt-1 font-mono text-[11px] tabular-nums text-zinc-400">
                         {{ report.summary.total_tokens.toLocaleString() }} total tokens
                     </p>
                 </div>
@@ -232,13 +235,16 @@ function setPresetDays(days) {
             <!-- Daily UTC Table -->
             <div class="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/50">
                 <div class="border-b border-zinc-800/80 px-5 py-3.5">
-                    <h2 class="text-sm font-semibold text-zinc-100">Daily breakdown (UTC completed_at)</h2>
+                    <h2 id="daily-heading" class="text-sm font-semibold text-zinc-100">Daily breakdown (UTC)</h2>
+                    <p class="mt-1 flex items-center gap-1 text-xs text-zinc-400 lg:hidden">
+                        Scroll across for more columns <ArrowRight class="h-3.5 w-3.5" />
+                    </p>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead class="border-b border-zinc-800/80 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-500">
+                <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="daily-heading">
+                    <table class="w-full text-left text-xs whitespace-nowrap">
+                        <thead class="border-b border-zinc-800/80 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-400">
                             <tr>
-                                <th class="px-5 py-3 font-medium">UTC Date</th>
+                                <th scope="col" class="sticky left-0 bg-zinc-950 px-3 py-3 font-medium sm:px-5">UTC Date</th>
                                 <th class="px-4 py-3 text-right font-medium">Generations</th>
                                 <th class="px-4 py-3 text-right font-medium">Tokens</th>
                                 <th class="px-4 py-3 text-right font-medium">User Spend</th>
@@ -252,9 +258,9 @@ function setPresetDays(days) {
                             <tr
                                 v-for="day in report.daily"
                                 :key="day.date"
-                                :class="day.generations === 0 ? 'text-zinc-600' : 'text-zinc-200 hover:bg-zinc-900/80'"
+                                :class="day.generations === 0 ? 'text-zinc-400' : 'text-zinc-200 hover:bg-zinc-900/80'"
                             >
-                                <td class="px-5 py-2.5">{{ day.date }}</td>
+                                <th scope="row" class="sticky left-0 bg-zinc-900 px-3 py-2.5 font-normal sm:px-5">{{ day.date }}</th>
                                 <td class="px-4 py-2.5 text-right">{{ day.generations }}</td>
                                 <td class="px-4 py-2.5 text-right">{{ day.total_tokens.toLocaleString() }}</td>
                                 <td class="px-4 py-2.5 text-right" :title="day.billed_cost_exact">{{ day.billed_cost_display }}</td>
@@ -281,13 +287,16 @@ function setPresetDays(days) {
             <!-- Per-User Table -->
             <div class="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/50">
                 <div class="border-b border-zinc-800/80 px-5 py-3.5">
-                    <h2 class="text-sm font-semibold text-zinc-100">Per-user breakdown</h2>
+                    <h2 id="users-heading" class="text-sm font-semibold text-zinc-100">Per-user breakdown</h2>
+                    <p class="mt-1 flex items-center gap-1 text-xs text-zinc-400 lg:hidden">
+                        Scroll across for more columns <ArrowRight class="h-3.5 w-3.5" />
+                    </p>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead class="border-b border-zinc-800/80 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-500">
+                <div class="overflow-x-auto" tabindex="0" role="region" aria-labelledby="users-heading">
+                    <table class="w-full text-left text-xs whitespace-nowrap">
+                        <thead class="border-b border-zinc-800/80 bg-zinc-950/60 text-[11px] uppercase tracking-wider text-zinc-400">
                             <tr>
-                                <th class="px-5 py-3 font-medium">User</th>
+                                <th scope="col" class="sticky left-0 bg-zinc-950 px-3 py-3 font-medium sm:px-5">User</th>
                                 <th class="px-4 py-3 text-right font-medium">Succeeded</th>
                                 <th class="px-4 py-3 text-right font-medium">Failed</th>
                                 <th class="px-4 py-3 text-right font-medium">Balance</th>
@@ -302,10 +311,12 @@ function setPresetDays(days) {
                                 :key="row.user_id"
                                 class="text-zinc-200 hover:bg-zinc-900/80"
                             >
-                                <td class="px-5 py-3">
-                                    <p class="font-medium text-zinc-100">{{ row.name }}</p>
-                                    <p class="text-[11px] text-zinc-500">{{ row.email }}</p>
-                                </td>
+                                <th scope="row" class="sticky left-0 bg-zinc-900 px-3 py-3 font-normal wrap-anywhere whitespace-normal sm:px-5">
+                                    <div class="w-28 sm:w-48">
+                                        <p class="font-medium text-zinc-100">{{ row.name }}</p>
+                                        <p class="text-[11px] text-zinc-400">{{ row.email }}</p>
+                                    </div>
+                                </th>
                                 <td class="px-4 py-3 text-right font-mono tabular-nums">{{ row.succeeded_generations }}</td>
                                 <td class="px-4 py-3 text-right font-mono tabular-nums text-zinc-400">{{ row.failed_generations }}</td>
                                 <td class="px-4 py-3 text-right font-mono tabular-nums text-zinc-300">{{ row.balance_display }}</td>

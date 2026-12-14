@@ -11,7 +11,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('generations', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
+            $table->uuid('id');
+            $table->primary('id');
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->uuid('retried_from_id')->nullable();
             $table->string('provider_id', 128)->nullable()->unique();

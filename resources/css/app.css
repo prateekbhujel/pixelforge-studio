@@ -15,6 +15,14 @@
         color-scheme: dark;
     }
 
+    html:has(dialog[open]) {
+        overflow: hidden;
+    }
+
+    button:enabled {
+        cursor: pointer;
+    }
+
     body {
         background-color: #09090b;
         color: #f4f4f5;
