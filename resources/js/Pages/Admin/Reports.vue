@@ -171,7 +171,7 @@ function setPresetDays(days) {
                                 {{ report.reconciliation.matched ? 'Exact match with Pixelforge GET /v1/usage' : 'Discrepancy detected against Pixelforge GET /v1/usage' }}
                             </p>
                             <p class="mt-0.5 text-[11px] text-zinc-400">
-                                Local: {{ report.reconciliation.local_generations }} generations · Pixelforge: {{ report.reconciliation.remote_generations }} generations
+                                Completed images · Studio {{ report.reconciliation.local_generations }} · Pixelforge {{ report.reconciliation.remote_generations }}
                             </p>
                         </div>
                     </div>
