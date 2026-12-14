@@ -160,6 +160,18 @@ it('enforces EnsureUserIsAdmin middleware on /admin/reports and sets strict secu
         ->toContain("frame-ancestors 'none'");
 });
 
+it('matches Vite scripts to a fresh CSP nonce on each page load', function (): void {
+    $first = $this->get('/login')->assertOk();
+    $policy = (string) $first->headers->get('Content-Security-Policy');
+
+    expect(preg_match("/script-src 'self' 'nonce-([^']+)';/", $policy, $matches))->toBe(1);
+    expect($first->getContent())->toMatch('/<script\b[^>]*\bnonce="'.preg_quote($matches[1], '/').'"/');
+
+    $second = $this->get('/login')->assertOk();
+    expect((string) $second->headers->get('Content-Security-Policy'))->not->toContain($matches[1]);
+    $second->assertDontSee('nonce="'.$matches[1].'"', false);
+});
+
 it('throttles excessive credit top-up requests', function (): void {
     $user = User::factory()->create();
 
