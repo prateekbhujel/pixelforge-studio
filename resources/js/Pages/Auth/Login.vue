@@ -61,6 +61,7 @@ function submit() {
                 <label class="flex items-center gap-2 text-xs text-zinc-400">
                     <input
                         v-model="form.remember"
+                        name="remember"
                         type="checkbox"
                         class="rounded border-zinc-700 bg-zinc-950 text-amber-400 focus:ring-0"
                     />

@@ -100,6 +100,7 @@ function setPresetDays(days) {
                                 {{ label }}
                                 <input
                                     v-model="filters[field]"
+                                    :name="field"
                                     type="date"
                                     required
                                     :aria-invalid="Boolean(errors[field])"

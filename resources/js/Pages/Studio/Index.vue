@@ -45,6 +45,7 @@ const layoutRef = ref(null);
 const filterStatus = ref('all');
 const gallery = ref(null);
 const showBreakdown = ref(false);
+const showAllTags = ref(false);
 const inspectedGeneration = ref(null);
 const inspectedImageFailed = ref(false);
 
@@ -211,10 +212,10 @@ function openBuyCredits() {
                             <p v-if="form.errors.prompt" class="text-xs text-rose-400">{{ form.errors.prompt }}</p>
 
                             <!-- Subtle test keyword shortcuts -->
-                            <div class="flex flex-wrap items-center gap-1 pt-0.5">
-                                <span class="text-[11px] text-zinc-400">Test tags</span>
+                            <div role="group" aria-label="Test tags" class="flex flex-wrap items-center gap-1 pt-0.5">
+                                <span class="hidden text-[11px] text-zinc-400 min-[375px]:inline">Test tags</span>
                                 <button
-                                    v-for="tag in testKeywords"
+                                    v-for="tag in showAllTags ? testKeywords : testKeywords.slice(0, 2)"
                                     :key="tag"
                                     type="button"
                                     class="rounded border border-zinc-800/80 bg-zinc-950 px-1.5 py-1.5 font-mono text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
@@ -222,13 +223,23 @@ function openBuyCredits() {
                                 >
                                     {{ tag }}
                                 </button>
+                                <button
+                                    type="button"
+                                    :aria-expanded="showAllTags"
+                                    class="inline-flex items-center gap-1 rounded px-1.5 py-2 text-[11px] font-medium text-zinc-300 hover:bg-zinc-800"
+                                    @click="showAllTags = !showAllTags"
+                                >
+                                    {{ showAllTags ? 'Fewer tags' : 'More tags' }}
+                                    <ChevronUp v-if="showAllTags" class="size-3" />
+                                    <ChevronDown v-else class="size-3" />
+                                </button>
                             </div>
                         </div>
 
                         <!-- Size Selector -->
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-zinc-300">Dimensions</label>
-                            <div class="grid grid-cols-3 gap-2">
+                            <p id="dimensions-label" class="text-xs font-medium text-zinc-300">Dimensions</p>
+                            <div role="group" aria-labelledby="dimensions-label" class="grid grid-cols-3 gap-2">
                                 <button
                                     v-for="size in options.sizes"
                                     :key="size.value"
@@ -258,8 +269,8 @@ function openBuyCredits() {
 
                         <!-- Quality Selector -->
                         <div class="space-y-1.5">
-                            <label class="text-xs font-medium text-zinc-300">Quality</label>
-                            <div class="grid grid-cols-3 gap-2">
+                            <p id="quality-label" class="text-xs font-medium text-zinc-300">Quality</p>
+                            <div role="group" aria-labelledby="quality-label" class="grid grid-cols-3 gap-2">
                                 <button
                                     v-for="quality in options.qualities"
                                     :key="quality.value"
@@ -280,10 +291,10 @@ function openBuyCredits() {
                         </div>
 
                         <!-- Reference Image URLs -->
-                        <div class="space-y-2">
+                        <div role="group" aria-labelledby="references-label" class="space-y-2">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center gap-1.5">
-                                    <label class="text-xs font-medium text-zinc-300">Reference images</label>
+                                    <span id="references-label" class="text-xs font-medium text-zinc-300">Reference images</span>
                                     <span class="text-[11px] text-zinc-400">({{ form.reference_images.length }}/4)</span>
                                 </div>
                                 <button
@@ -306,6 +317,7 @@ function openBuyCredits() {
                                     <div class="flex items-center gap-1.5">
                                         <input
                                             v-model="form.reference_images[index]"
+                                            :name="`reference_images[${index}]`"
                                             type="url"
                                             :aria-label="`Reference image URL ${index + 1}`"
                                             placeholder="https://example.com/reference.png"
